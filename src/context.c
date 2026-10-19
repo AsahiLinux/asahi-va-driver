@@ -143,6 +143,8 @@ static int select_capture_format(struct v4l2r_context *ctx)
 			score += 2;
 		if (info->linear && info->va_fourcc && depth_ok)
 			score += 4;
+		if (depth_ok && !info->linear)
+			score += 20;
 
 		if (score > best_score) {
 			best_score = score;
