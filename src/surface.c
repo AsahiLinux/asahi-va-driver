@@ -536,15 +536,22 @@ static VAStatus fill_prime_descriptor(const struct v4l2r_surface *view,
 	offset1 = pitch * height;
 	pitch1 = pitch;
 
+	/*
+	 * For semiplanar YCbCr formats, Apple Interchange uses 32x32 tiles for
+	 * the luma plane. Everything msut be aligned to the GPU's cacheline size
+	 * of 128 B. For more information, see drm_fourcc.h.
+	 */
 	if (pixelformat == V4L2_PIX_FMT_APPLE_AX12 ||
 	    pixelformat == V4L2_PIX_FMT_APPLE_AX03) {
-		/* Interchange */
-		int tw = (width + 31) / 32;
-		int th = (height + 31) / 32;
-		/* use bit_depth as a hack */
-		offset1 = ((32 * 32 * info->bit_depth + 7) / 8) * tw * th;
-		/* meta */
-		offset1 += roundup_pow_of_two(tw) * roundup_pow_of_two(th) * 32;
+		uint32_t img_w_tiles = DIV_ROUND_UP(width, 32);
+		uint32_t img_h_tiles = DIV_ROUND_UP(height, 32);
+		uint32_t compbuf_w = DIV_ROUND_UP(roundup_pow_of_two(width), 32);
+		uint32_t compbuf_h = DIV_ROUND_UP(roundup_pow_of_two(height), 32);
+		uint32_t img_tile_B = DIV_ROUND_UP(32 * 32 * info->bit_depth, 8);
+		/* Image data */
+		offset1 = ALIGN_UP(img_tile_B * img_w_tiles * img_h_tiles, 128);
+		/* Compression buffer */
+		offset1 += ALIGN_UP(compbuf_w * compbuf_h * 32, 128);
 	}
 
 #if defined(V4L2_PIX_FMT_NV12MT_COL128) && defined(V4L2_PIX_FMT_NV12MT_10_COL128)
