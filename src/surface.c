@@ -547,8 +547,8 @@ static VAStatus fill_prime_descriptor(const struct v4l2r_surface *view,
 	offset1 = pitch * height;
 	pitch1 = pitch;
 
-	if (pixelformat == V4L2_PIX_FMT_APPLE_IX12 ||
-	    pixelformat == V4L2_PIX_FMT_APPLE_IX03) {
+	if (pixelformat == V4L2_PIX_FMT_APPLE_AX12 ||
+	    pixelformat == V4L2_PIX_FMT_APPLE_AX03) {
 		/* Interchange */
 		int tw = (width + 31) / 32;
 		int th = (height + 31) / 32;
