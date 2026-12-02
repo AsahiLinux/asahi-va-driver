@@ -22,6 +22,7 @@
 #include <drm_fourcc.h>
 #include <va/va_drmcommon.h>
 
+#include "utils.h"
 #include "v4l2_request.h"
 
 static void surface_unmap(struct v4l2r_surface *surface)
@@ -489,18 +490,6 @@ VAStatus v4l2r_surface_prepare(struct v4l2r_driver *drv,
 done:
 	pthread_mutex_unlock(&surface->mutex);
 	return ret;
-}
-
-static int roundup_pow_of_two(int v)
-{
-    v -= 1;
-    v |= v >> 1;
-    v |= v >> 2;
-    v |= v >> 4;
-    v |= v >> 8;
-    v |= v >> 16;
-    v += 1;
-    return v;
 }
 
 /*
