@@ -413,6 +413,44 @@ static void capture_wait_readers(struct v4l2r_capture_buffer *capture)
 }
 
 /*
+ * A surface could have been allocated with another size/format, if the
+ * allocated sizes match we can safely change the format to the actual
+ * selected format.
+ */
+static int update_surface(struct v4l2_format *cap, struct v4l2r_surface *surface)
+{
+	struct v4l2_pix_format_mplane *pix = &cap->fmt.pix_mp;
+	size_t surfsize = 0;
+	size_t bufsize;
+
+	if (!surface->nb_planes)
+		return 0;
+
+	if (surface->info->pixelformat == pix->pixelformat &&
+	    surface->height == pix->height && surface->width == pix->width)
+		return 0;
+
+	for (unsigned int i = 0; i < surface->nb_planes; i++)
+		surfsize += surface->plane_size[i];
+
+	bufsize = capture_format_bytes(cap);
+	if (bufsize > surfsize) {
+		v4l2r_log("surface %#08x to small to fit CAPTURE, size %ldB, needs %ldB\n",
+			  surface->id, surfsize, bufsize);
+		return -1;
+	}
+
+	surface->height = pix->height;
+	surface->width = pix->width;
+	surface->pitch = pix->plane_fmt->bytesperline;
+	surface->nb_planes = pix->num_planes;
+	surface->pixelformat = pix->pixelformat;
+	surface->info = v4l2r_format_by_pixelformat(surface->pixelformat);
+
+	return 0;
+}
+
+/*
  * Ensure the surface has a CAPTURE buffer and that the buffer is safe to
  * decode into now. A surface keeps the same buffer for its whole lifetime -
  * so vaExportSurfaceHandle() is stable per VASurfaceID - and the buffer is
@@ -430,6 +468,7 @@ static int capture_buffer_bind(struct v4l2r_context *ctx,
 			       struct v4l2r_surface *surface)
 {
 	int index = surface->capture_index;
+	int ret;
 
 	/* Refresh the completion counter with anything already finished. */
 	v4l2r_reap_capture(ctx);
@@ -445,6 +484,10 @@ static int capture_buffer_bind(struct v4l2r_context *ctx,
 			index = capture_buffer_new(ctx);
 			if (index < 0)
 				return index;
+
+			ret = update_surface(&ctx->capture_format, surface);
+			if (ret)
+				return ret;
 		}
 
 		ctx->captures[index].surface = surface;
